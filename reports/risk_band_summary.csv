@@ -1,0 +1,4 @@
+risk_band,transactions,frauds,fraud_rate,pct_of_total
+Low,503641,622,0.0012,88.13
+Medium,60214,1127,0.0187,10.54
+High,7601,2521,0.3317,1.33

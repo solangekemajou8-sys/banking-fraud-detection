@@ -1,0 +1,24 @@
+Transaction index 40 — fraud probability 0.988 — risk High
+  True label: FRAUD
+    - drain_ratio     contribution +4.337
+    - hour_of_day     contribution +3.022
+    - is_transfer     contribution +0.451
+    - log_amount      contribution -0.026
+    - is_night        contribution -0.019
+
+Transaction index 674 — fraud probability 1.000 — risk High
+  True label: FRAUD
+    - log_amount      contribution +4.487
+    - drain_ratio     contribution +4.092
+    - is_transfer     contribution +1.683
+    - hour_of_day     contribution +0.951
+    - is_night        contribution -0.017
+
+Transaction index 2685 — fraud probability 0.998 — risk High
+  True label: FRAUD
+    - drain_ratio     contribution +4.333
+    - hour_of_day     contribution +2.387
+    - log_amount      contribution +1.900
+    - is_night        contribution +1.113
+    - is_transfer     contribution +0.010
+

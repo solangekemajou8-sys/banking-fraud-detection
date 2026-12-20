@@ -3,3 +3,7 @@ numpy
 matplotlib
 seaborn
 pyarrow
+scikit-learn
+xgboost
+imbalanced-learn
+lightgbm
