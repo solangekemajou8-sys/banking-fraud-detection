@@ -239,6 +239,34 @@ Phase 5 — Feature Engineering (detailed)
 - **No future information**: all history-dependent features are computed in time order (`step`), using prior transactions only; the current row is excluded when computing prior statistics.
 - **Time-machine test** applied to each feature: *"Would the bank have this value at the moment the transaction is scored?"*
 
+**Step 5.8 — `type` encoding (`is_transfer`)**
+- Turned the text column `type` into a numeric feature.
+- `is_transfer = 1` for `TRANSFER`, `0` for `CASH_OUT`.
+- Fraud rate: `is_transfer=1` → 0.77%, `is_transfer=0` → 0.18% (~4.3× higher for transfers).
+- **Decision: kept** — strong structural signal.
+
+**Step 5.9 — Final feature matrix assembly and parquet save**
+- Filled `drain_ratio` NaN (47% of rows — sender had zero prior balance) with sentinel **−1**.
+- Dropped unused columns (`receiver_is_new`, `amount_vs_prior_avg`, `prior_avg_amount`, raw balance columns, raw `amount`, `step`, `type`, IDs, `isFlaggedFraud`).
+- Final table: **2,770,409 rows × 10 columns** (8 features + `step` + `isFraud`), 0 NaNs, fraud rate 0.002965.
+- Saved to `data/processed/features.parquet` (**30.44 MB**) — compact vs the 493 MB CSV.
+- **Decision: keep raw `amount` out** — `log_amount` covers the information.
+
+**Step 5.10 — Phase 5 wrap-up**
+- README drafted and committed.
+- `pyarrow` added to `requirements.txt` (needed for Parquet).
+- `notebooks/03_features.ipynb` committed.
+- Commit: `Complete Phase 5: features notebook, README with findings, add pyarrow`.
+
+**Features dropped and why (final list):**
+- `receiver_is_new` — constant 1 (verified: no sender→receiver pair repeats in the dataset).
+- `amount_vs_prior_avg` — 99.94% NaN (only 1,779 rows have prior history).
+- `prior_avg_amount` — same reason.
+- Raw balance columns — simulator artefacts (inconsistency = legitimate).
+- Raw `amount` — redundant with `log_amount`.
+- `step` — split-only (not fed to the model).
+- `isFlaggedFraud` — derived from the label; circular.
+
 ---
 
 ## Engineering Decisions & Data Quality Notes
@@ -303,3 +331,34 @@ pip install -r requirements.txt
 
 
 
+## Phase 6 — Machine Learning Models
+
+**Setup:** Time-based train/test split at step 354 (80% train — 2,198,953 rows; 20% test — 571,456 rows). Train fraud rate 0.18%, test fraud rate 0.75% — the split reflects the fact that PaySim frauds concentrate later in the period; this difference is reported honestly.
+
+**Models compared** (all evaluated at default 0.5 threshold unless stated; test set):
+
+| Model | Precision | Recall | F1 | PR-AUC | ROC-AUC |
+|---|---|---|---|---|---|
+| Logistic Regression (baseline) | 0.0276 | 0.8703 | 0.0535 | 0.2551 | 0.9064 |
+| Random Forest | 0.6459 | 0.3742 | 0.4739 | 0.4148 | 0.7503 |
+| XGBoost | 0.0576 | 0.7710 | 0.1072 | 0.5069 | 0.9374 |
+| LightGBM | 0.0573 | 0.7956 | 0.1070 | 0.5167 | 0.9436 |
+| Isolation Forest (unsupervised) | 0.0176 | 0.8689 | 0.0345 | 0.1458 | 0.8579 |
+
+**Model selection:** LightGBM won on the honest metric (PR-AUC). Tuned via random search over ~12 configurations on a validation slice of the training period — best settings: `num_leaves=15, max_depth=6, learning_rate=0.05, n_estimators=500, min_child_samples=100`.
+
+**Final model — tuned LightGBM:**
+- PR-AUC: **0.5265** | ROC-AUC: **0.9535**
+- Operating threshold chosen on validation (investigation capacity considered): **0.90**
+- Test results at threshold 0.90:
+  - Precision: **0.3317** (33% — of every 100 alerts, 33 are real fraud)
+  - Recall: **0.5904** (59% — catches ~3 in 5 frauds)
+  - F1: **0.4247**
+  - Alerts: **7,601** of 571,456 (1.3%)
+  - Confusion matrix: TP=2,521, FP=5,080, FN=1,749, TN=562,106
+
+**Complimentary finding:** Isolation Forest (unsupervised) catches **413 frauds that LightGBM missed** at default threshold — supports running anomaly detection as a secondary line. It also produces many false positives, so it is not a standalone detector.
+
+**Saved:** `reports/final_lightgbm_model.pkl`, `reports/final_model_report.json`.
+
+**Data honesty:** The threshold was chosen on validation data (not test). Test precision was higher than the validation table predicted (33% vs ~15%) because of the train/test class-rate mismatch — reported as a caveat.
