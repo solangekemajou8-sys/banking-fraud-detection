@@ -501,3 +501,43 @@ pip install -r requirements.txt
 #    04_models.ipynb           -> Phase 6
 #    05_explainability.ipynb   -> Phase 7
 #    06_ieee_fraud.ipynb       -> Phase 9
+
+
+## Phase 10 — Graph Analytics
+
+**Goal:** model transactions as a graph (accounts as nodes, transactions as edges) to see if account relationships reveal fraud signals not visible at the transaction level.
+
+**Setup:**
+- Graph built with NetworkX: 3,277,509 nodes, 2,770,409 edges (from the PaySim TRANSFER + CASH_OUT subset).
+- Receiver-side analysis: 8,169 receivers received fraud; **max frauds at any single receiver = 2**; median = 1; correlation (receiver transactions ↔ receiver frauds) = 0.006.
+
+**Key findings:**
+- **No money-mule hubs in PaySim** — frauds go to dispersed, mostly unique receivers. The "many senders → one receiver" pattern (money-mule network) is absent.
+- **Graph visualisation** (sample of frauds) confirms: fraud edges appear as isolated sender→receiver pairs.
+
+**Graph features + model test (the surprising result):**
+- Built 3 receiver-history features, computed in `step` order (past-only, no leakage):
+  - `recv_total_before` — receiver's prior transaction count
+  - `recv_frauds_before` — receiver's prior fraud count
+  - `recv_fraud_rate_before` — receiver's prior fraud rate
+- Trained LightGBM with the 8 base features + 3 graph features (11 total), same params/split/threshold as the Phase 6 final model.
+- **Result — PR-AUC improved from 0.5265 → 0.6151** (a +0.089 gain).
+- Fair comparison (rebuild base features only, same conditions): PR-AUC 0.5258 → **the gain is from the graph features, confirmed.**
+
+**Why graph features helped even though `recv_frauds_before` is negatively associated with fraud:** the graph features don't act as "positive fraud signals" — they act as **context/disambiguation**, letting the model interpret the other signals differently depending on the receiver's history.
+
+**Risk band summary (graph-feature model, threshold 0.90):**
+
+| Band | Transactions | Frauds | Fraud rate |
+|---|---|---|---|
+| Low | 534,110 | 525 | 0.10% |
+| Medium | 26,872 | 695 | 2.59% |
+| High | 10,474 | 3,050 | 29.12% |
+
+**Final graph-feature model (threshold 0.90):**
+- Precision 0.2912 | Recall 0.7143 | F1 0.4137 | PR-AUC 0.6151 | ROC-AUC 0.9707
+- Saved: `reports/final_lightgbm_graph_model.pkl`, `reports/final_graph_model_report.json`
+
+**Open question (not yet done):** temporal leakage audit of the 3 graph features — to formally confirm no leakage.
+
+- **Graph features (Phase 10)**: receiver-history features improved PR-AUC (0.5265 → 0.6151) — a real gain — but the formal temporal leakage audit is pending.
