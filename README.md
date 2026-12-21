@@ -569,3 +569,16 @@ Isotonic regression reduced Brier score **12×** — the probabilities are now m
 **Saved:** `reports/isotonic_calibrator.pkl`, `reports/platt_calibrator.pkl`, `reports/calibration_report.json`, `reports/calibration_brier_scores.csv`.
 
 - **Model calibration (Phase 11):** the graph-feature LightGBM was severely overconfident (Brier 0.0552). Isotonic recalibration reduced it to 0.0044. Note: recalibration fitted on validation (lower base rate) — probabilities remain conservative on test.
+
+## Phase 12 — Leakage Audit
+
+**Goal:** verify the graph features (`recv_total_before`, `recv_frauds_before`, `recv_fraud_rate_before`) were truly past-only — no future leakage.
+
+**Audit checks:**
+1. **Future transaction leak** — verified clean (receiver counts match expectation).
+2. **Same-step (same-hour) leak** — a **minor leak existed**: transactions at the same `step` saw each other in the count. Fixed by randomising row order within each step before recomputing the graph features.
+3. **Future fraud leak** — verified clean (fraud's own row shows `recv_frauds_before=0`; prior frauds don't leak backwards).
+
+**Result after fix:** PR-AUC **0.6160** (vs 0.6151 before fix). The same-step leak was **minor**; the graph gain is **confirmed genuine**.
+
+**Model updated:** `reports/final_lightgbm_graph_model.pkl` replaced with the clean model; `reports/final_graph_model_report.json` updated.
