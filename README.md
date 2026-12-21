@@ -541,3 +541,31 @@ pip install -r requirements.txt
 **Open question (not yet done):** temporal leakage audit of the 3 graph features — to formally confirm no leakage.
 
 - **Graph features (Phase 10)**: receiver-history features improved PR-AUC (0.5265 → 0.6151) — a real gain — but the formal temporal leakage audit is pending.
+
+
+## Phase 11 — Model Calibration
+
+**Goal:** check whether the model's probabilities match the real fraud rate — does "0.90 probability" mean ~90% actual chance of fraud? If not, correct it.
+
+**Finding:** the graph-feature LightGBM was **severely overconfident**:
+- Mean predicted probability on test: 12.67% vs actual fraud rate 0.75%
+- When the model said 65% fraud probability → actual fraud rate 6.7%
+- **Brier score: 0.0552** (7× worse than perfectly calibrated)
+
+**Why:** `class_weight='balanced'` was used in training — this inflates the fraud class to 50/50, so the model outputs probabilities relative to a ~50% prior, not the real ~0.75% base rate.
+
+**Fix — recalibration (fitted on validation slice, not test — no leakage):**
+
+| Method | Brier score (test) |
+|---|---|
+| Uncalibrated | 0.0552 |
+| Platt scaling | 0.0066 |
+| **Isotonic** | **0.0044** (winner) |
+
+Isotonic regression reduced Brier score **12×** — the probabilities are now much closer to actual fraud rates.
+
+**Caveat:** calibrators fit on validation (fraud rate ~0.15%) — test fraud rate is ~0.75%, so calibrated probabilities are conservative on test (calibrated to a lower base rate than reality).
+
+**Saved:** `reports/isotonic_calibrator.pkl`, `reports/platt_calibrator.pkl`, `reports/calibration_report.json`, `reports/calibration_brier_scores.csv`.
+
+- **Model calibration (Phase 11):** the graph-feature LightGBM was severely overconfident (Brier 0.0552). Isotonic recalibration reduced it to 0.0044. Note: recalibration fitted on validation (lower base rate) — probabilities remain conservative on test.
