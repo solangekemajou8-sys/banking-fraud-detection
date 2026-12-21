@@ -362,3 +362,142 @@ pip install -r requirements.txt
 **Saved:** `reports/final_lightgbm_model.pkl`, `reports/final_model_report.json`.
 
 **Data honesty:** The threshold was chosen on validation data (not test). Test precision was higher than the validation table predicted (33% vs ~15%) because of the train/test class-rate mismatch — reported as a caveat.
+
+## Phase 7 — Risk Scoring + Explainability
+
+**Risk bands (agreed definition):** Low < 0.50, Medium 0.50–0.90, High ≥ 0.90.
+
+**Risk band summary (PaySim test set):**
+
+| Band | Transactions | Frauds | Fraud rate | % of total |
+|---|---|---|---|---|
+| Low | 503,641 | 622 | 0.12% | 88.13% |
+| Medium | 60,214 | 1,127 | 1.87% | 10.54% |
+| High | 7,601 | 2,521 | 33.17% | 1.33% |
+
+**SHAP global importance** (top features):
+1. `drain_ratio` (3.01) — dominant
+2. `log_amount` (0.89)
+3. `hour_of_day` (0.70)
+4. `is_transfer` (0.32)
+5. `is_night` (0.10)
+6. `full_drain`, `has_prior`, `txn_count_24h` ≈ 0
+
+**Per-transaction explanations** (sample):
+- High-risk fraud (probability 0.988): `drain_ratio` +4.34, `hour_of_day` +3.02, `is_transfer` +0.45 → all pushing toward fraud.
+- Consistent with EDA — the model uses the strongest interpretable signals.
+
+**Saved:** `reports/risk_band_summary.csv`, `reports/shap_global_importance.csv`, `reports/shap_examples.txt`.
+
+---
+
+## Phase 9 — Modern Fraud Detection (IEEE-CIS)
+
+**Setup:**
+- Data: 590,540 × 384 (45 base features + 339 V-features), merged from transaction + identity tables.
+- Time split: 80/20 by `tx_day`. Train: 472,006 rows (fraud 3.5%); Test: 118,534 rows (fraud 3.4%).
+
+**Models tested (baseline, 45 features — no V-features):**
+
+| Model | Precision@0.5 | Recall@0.5 | F1@0.5 | PR-AUC | ROC-AUC |
+|---|---|---|---|---|---|
+| LogReg | 0.0626 | 0.8424 | 0.1165 | 0.1546 | 0.7857 |
+| Random Forest | 0.8661 | 0.2065 | 0.3335 | 0.5216 | 0.8907 |
+| XGBoost | 0.2291 | 0.7024 | 0.3455 | 0.4904 | 0.9027 |
+| LightGBM tuned | — | — | — | 0.5185 | 0.8988 |
+| Isolation Forest | 0.0399 | 0.5807 | 0.0747 | 0.0501 | 0.5753 |
+
+**Adding V-features (V1–V339):**
+- LightGBM PR-AUC improved **0.5185 → 0.5501** (+0.032).
+- Final tuned model, threshold **0.80**:
+  - Precision 0.6137 | Recall 0.4810 | F1 0.5393 | PR-AUC 0.5501 | ROC-AUC 0.9033
+  - Alerts: 3,192 of 118,534
+  - Confusion matrix: TP=1,959, FP=1,233, FN=2,114, TN=113,228
+
+**Risk band summary (IEEE-CIS test):**
+
+| Band | Transactions | Frauds | Fraud rate |
+|---|---|---|---|
+| Low | 109,311 | 1,317 | 1.20% |
+| Medium | 6,031 | 797 | 13.22% |
+| High | 3,192 | 1,959 | 61.37% |
+
+**Comparison to PaySim:**
+
+| | PaySim final | IEEE-CIS + V |
+|---|---|---|
+| PR-AUC | 0.5265 | **0.5501** |
+| ROC-AUC | 0.9535 | 0.9033 |
+| Precision (chosen threshold) | 0.3317 | **0.6137** |
+| Recall (chosen threshold) | 0.5904 | 0.4810 |
+| F1 | 0.4247 | **0.5393** |
+
+**Saved:** `reports/final_ieee_model.pkl`, `reports/final_ieee_report.json`.
+
+**Important caveats for IEEE-CIS:**
+- Validation table (precision 81% at 0.80) was optimistic — test precision 61% at 0.80. Class-rate and pattern differences between tune-val and test periods.
+- V-features carry real signal (PR-AUC +0.032) but don't push the benchmark to the "0.7+ reported" range — those results use the full feature set / larger datasets.
+- LogReg did not converge in 1000 iterations (`ConvergenceWarning`) — baseline is weaker than ideal; not the chosen model.
+
+---
+
+## Roadmap
+
+| Phase | Description | Status |
+|---|---|---|
+| 1 | Banking + fraud fundamentals | ✅ Complete |
+| 2 | Business understanding | ✅ Complete |
+| 3 | Dataset exploration (PaySim) | ✅ Complete |
+| 4 | EDA (PaySim) | ✅ Complete |
+| 5 | Feature engineering (PaySim) | ✅ Complete |
+| 6 | Machine learning models (PaySim) | ✅ Complete |
+| 7 | Risk scoring + SHAP (PaySim) | ✅ Complete |
+| 8 | Databricks / PySpark / Delta | ⬜ Not started |
+| 9 | Modern fraud — IEEE-CIS track | ✅ Complete |
+| 10 | Graph analytics (NetworkX) | ⬜ Not started |
+| 11 | SQL (PostgreSQL / DuckDB) | ⬜ Not started |
+| 12 | Power BI dashboard | ⬜ Not started |
+| 13 | Monitoring + portfolio | ⬜ Not started |
+
+---
+
+## Limitations & Honest Caveats
+
+- **Simulated data (PaySim)** — fraud patterns may be simpler than real fraud.
+- **Simulator artefacts** — balance mechanics, fraud per hour flat, almost no sender history.
+- **Class-rate mismatch (PaySim split):** train 0.18%, test 0.75%.
+- **ROC-AUC misleads** on imbalanced data — PR-AUC is the honest metric.
+- **Modern-fraud gap:**
+  - PaySim cannot model APP fraud, account takeover, money-mule networks — lacks device/session/beneficiary/behaviour data.
+  - IEEE-CIS partially addresses this (device, card, email, V-features) — but the anonymised V-features are hard to interpret, and the dataset only covers card transactions (not APP fraud / mule networks).
+- **Threshold calibration:** validation tables are optimistic; test is the honest evaluation.
+- **LogReg did not converge** in IEEE-CIS — baseline weaker than ideal.
+- **`isFlaggedFraud` is not a feature** — derived from the label; circular.
+- **Not production-ready.** No claim of prevented losses.
+
+---
+
+## How to Reproduce
+
+```bash
+# 1. Clone
+git clone <your-repo-url>
+cd banking-fraud-detection
+
+# 2. Install dependencies
+pip install -r requirements.txt
+
+# 3. Download datasets
+#    PaySim:   https://www.kaggle.com/datasets/ealaxi/paysim1
+#              -> place CSV in data/raw/
+#    IEEE-CIS: https://www.kaggle.com/competitions/ieee-fraud-detection/data
+#              -> accept competition rules; download train_transaction.csv and train_identity.csv
+#              -> place both in data/raw/ieee/
+
+# 4. Run notebooks in order
+#    01_explore.ipynb          -> Phase 3
+#    02_eda.ipynb              -> Phase 4
+#    03_features.ipynb         -> Phase 5
+#    04_models.ipynb           -> Phase 6
+#    05_explainability.ipynb   -> Phase 7
+#    06_ieee_fraud.ipynb       -> Phase 9
