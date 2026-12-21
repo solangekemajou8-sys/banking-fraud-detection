@@ -1,0 +1,27 @@
+{
+  "model": "LightGBM_graph_calibrated",
+  "calibration_methods": {
+    "uncalibrated": {
+      "brier": 0.0552
+    },
+    "platt": {
+      "brier": 0.0066
+    },
+    "isotonic": {
+      "brier": 0.0044
+    }
+  },
+  "note": "Calibrators fit on validation slice (step 284-353, fraud rate ~0.15%). Test fraud rate is ~0.75% - so calibrated probabilities are conservative on test (fit to a lower base rate than test reality).",
+  "test_metrics_at_0.90_uncalibrated": {
+    "precision": 0.2912,
+    "recall": 0.7143,
+    "f1": 0.4137,
+    "alerts": 10474
+  },
+  "test_metrics_at_0.90_isotonic": {
+    "precision": 0.9433,
+    "recall": 0.308,
+    "f1": 0.4643,
+    "alerts": 1394
+  }
+}
