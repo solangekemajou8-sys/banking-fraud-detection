@@ -1,41 +1,41 @@
 {
-  "model": "LightGBM_tuned_V_features",
+  "model": "LightGBM_IEEE_base_graph_V",
   "threshold": 0.8,
-  "features_count": 384,
+  "note": "Combined graph+V features \u2014 best IEEE-CIS model (PR-AUC 0.5654). Replaces previous 0.5501.",
   "test_metrics": {
-    "precision": 0.6137,
-    "recall": 0.481,
-    "f1": 0.5393,
-    "pr_auc": 0.5501,
-    "roc_auc": 0.9033,
-    "alerts": 3192,
+    "precision": 0.6081,
+    "recall": 0.5075,
+    "f1": 0.5533,
+    "pr_auc": 0.5654,
+    "roc_auc": 0.913,
+    "alerts": 3399,
     "total_test": 118534
   },
   "confusion_matrix": [
     [
-      113228,
-      1233
+      113129,
+      1332
     ],
     [
-      2114,
-      1959
+      2006,
+      2067
     ]
   ],
   "risk_band_summary": {
     "Low": {
-      "transactions": 109311,
-      "frauds": 1317,
-      "fraud_rate": 0.012
+      "transactions": 109068,
+      "frauds": 1226,
+      "fraud_rate": 0.0112
     },
     "Medium": {
-      "transactions": 6031,
-      "frauds": 797,
-      "fraud_rate": 0.1322
+      "transactions": 6067,
+      "frauds": 780,
+      "fraud_rate": 0.1286
     },
     "High": {
-      "transactions": 3192,
-      "frauds": 1959,
-      "fraud_rate": 0.6137
+      "transactions": 3399,
+      "frauds": 2067,
+      "fraud_rate": 0.6081
     }
   }
 }
