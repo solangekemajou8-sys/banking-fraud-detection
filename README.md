@@ -582,3 +582,49 @@ Isotonic regression reduced Brier score **12×** — the probabilities are now m
 **Result after fix:** PR-AUC **0.6160** (vs 0.6151 before fix). The same-step leak was **minor**; the graph gain is **confirmed genuine**.
 
 **Model updated:** `reports/final_lightgbm_graph_model.pkl` replaced with the clean model; `reports/final_graph_model_report.json` updated.
+
+## Phase 13 — IEEE-CIS Graph Features
+
+**Goal:** test whether the graph approach that worked on PaySim (card/receiver history) also helps IEEE-CIS.
+
+**Setup:**
+- Used `card1` as the "node" (closest equivalent to a cardholder identity; IEEE-CIS has no receiver account ID).
+- Built 3 card-history features — computed in `TransactionDT` time order (past-only, no leakage):
+  - `card1_prior_txns` — prior transaction count for this card
+  - `card1_prior_frauds` — prior fraud count for this card
+  - `card1_prior_fraud_rate` — prior fraud rate
+- **Key finding:** cards with prior frauds have ~4× higher fraud rate (3.5% vs 0.88%). Strong positive signal.
+
+**Results (test @ threshold 0.80):**
+
+| Model | PR-AUC | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Base only (45 features) | 0.5185 | — | — | — |
+| Base + graph (48 features) | 0.5369 | 0.5604 | 0.4945 | 0.5254 |
+| Base + V (384 features, Phase 9) | 0.5501 | 0.6137 | 0.4810 | 0.5393 |
+| **Base + graph + V (387 features)** | **0.5654** | 0.6081 | 0.5075 | 0.5533 |
+
+**Combined graph + V is the new best IEEE-CIS model** — PR-AUC 0.5654 (up from 0.5501). Graph features add value even on top of V-features.
+
+**Risk band summary (combined model, threshold 0.80):**
+
+| Band | Transactions | Frauds | Fraud rate |
+|---|---|---|---|
+| Low | 109,068 | 1,226 | 1.12% |
+| Medium | 6,067 | 780 | 12.86% |
+| High | 3,399 | 2,067 | 60.81% |
+
+**Error analysis (from 13.4) — what the model catches and misses:**
+- **Misses larger frauds** (missed fraud mean amount 185 vs caught 116) — large legit transactions confuse it.
+- **Cards with no prior fraud** → more likely to be missed (graph feature provides no help).
+- **Time of day** — not a strong divider (all categories mid-day).
+- **Borderline probability (0.5–0.8)** — model uncertain for missed frauds and false alarms.
+
+**Saved:** `reports/final_ieee_model.pkl`, `reports/final_ieee_report.json`.
+
+**Note:** earlier IEEE-CIS V-feature model was PR-AUC 0.5501 — replaced by the combined graph + V model (0.5654).
+> **Update (Phase 13):** IEEE-CIS was improved further by adding graph features — see Phase 13. The combined graph + V model (PR-AUC 0.5654) is now the IEEE-CIS best.
+
+#limitations 
+- **IEEE-CIS graph features (Phase 13):** card1-based graph features improved PR-AUC from 0.5501 to 0.5654. Error analysis shows the model misses larger frauds on cards with no prior fraud history.
+- **IEEE-CIS calibration:** not yet done (calibration was done only for PaySim, Phase 11).
