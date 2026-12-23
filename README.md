@@ -628,3 +628,44 @@ Isotonic regression reduced Brier score **12×** — the probabilities are now m
 #limitations 
 - **IEEE-CIS graph features (Phase 13):** card1-based graph features improved PR-AUC from 0.5501 to 0.5654. Error analysis shows the model misses larger frauds on cards with no prior fraud history.
 - **IEEE-CIS calibration:** not yet done (calibration was done only for PaySim, Phase 11).
+
+## Phase 15 — Model Improvement (IEEE-CIS)
+
+**Goal:** add new features targeting the weaknesses from Phase 13.4 (missed larger frauds, clean-card fraud).
+
+**New features added (round 1 — kept):**
+- `amt_vs_card_avg` — amount ÷ card's *prior* average
+- `amt_vs_card_max` — amount ÷ card's *prior* max
+- `card_age_days` — days since card's first transaction
+- `card_days_since_last` — days since card's last transaction
+- `card_std_amount` — std of card's prior amounts
+- `card_txn_count_24h` — card's transactions in last 24 hours
+
+**All past-only, time-ordered (no leakage).**
+
+**Results:**
+
+| Model | PR-AUC | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Phase 13 (base + graph + V) | 0.5654 | 0.6081 | 0.5075 | 0.5533 |
+| **Phase 15 round 1 (6 new features)** | **0.5713** | **0.6110** | **0.5114** | **0.5568** |
+| Phase 15 round 2 (10 more features) | 0.5706 | 0.6086 | 0.5092 | 0.5545 |
+| CatBoost (round 1 features) | 0.5581 | 0.4093 | 0.6415 | 0.4998 |
+
+**Best:** Phase 15 round 1 — LightGBM with 6 new features — **PR-AUC 0.5713** at threshold **0.80**.
+
+**Findings:**
+- **Round 1 features helped** (0.5654 → 0.5713, +0.006).
+- **Round 2 features** (10 more) → no further gain — feature ceiling reached.
+- **CatBoost** — worse PR-AUC (0.5581) than LightGBM — LightGBM stays the best.
+- **Threshold re-optimisation** — validation suggested 0.75, but restored model at 0.80 gives the best balanced result.
+
+**Final IEEE-CIS model:** LightGBM with base + graph + 6 new features + V (393 features), PR-AUC **0.5713**, threshold **0.80**.
+- Precision 0.6110 | Recall 0.5114 | F1 0.5568 | ROC-AUC 0.9150
+- Risk band summary:
+  - High (≥0.80): 3,409 transactions, 2,083 frauds → **61.1% precision**
+  - Medium (0.50–0.80): 5,967 transactions, 779 frauds → 13.06%
+  - Low (<0.50): 109,158 transactions, 1,211 frauds → 1.11%
+- Saved: `reports/final_ieee_model.pkl`, `reports/final_ieee_report.json`.
+
+**Note:** previously reported "best IEEE-CIS PR-AUC" was 0.5654 (Phase 13) — now superseded by 0.5713 (Phase 15).
