@@ -767,3 +767,72 @@ Same approach (LightGBM + time-based split + class_weight):
 - **Cross-dataset** → generalises to Kaggle CC (PR-AUC 0.7989).
 
 **The IEEE-CIS best model remains Phase 15** — LightGBM, PR-AUC 0.5713, threshold 0.80.
+
+## Phase 17 — Behavioural Fraud Simulator (Separate Experiment)
+
+**Goal:** demonstrate what a bank **could** detect if it had behavioural signals — device, login, beneficiary, activity — which PaySim and IEEE-CIS do not contain.
+
+**This is a SEPARATE experiment** — it does NOT change the IEEE-CIS model or its results.
+
+### Simulator design
+
+**5 scenarios** (5,000 transactions, 1,000 customers):
+- Normal legitimate (~54%)
+- Legitimate unusual (~15%)
+- Account takeover (ATO) (~10%)
+- APP fraud (~12%)
+- Money mule (~8%)
+
+**18 behavioural features** (past-only, time-ordered):
+- Device & login: `device_age_days`, `device_change`, `login_location_change`, `failed_login_count`
+- Account: `account_age_days`
+- Beneficiary: `beneficiary_first_seen`, `beneficiary_age_days`
+- Activity: `transactions_last_hour`, `transactions_last_day`, `time_since_last_txn`
+- Receiver: `recipient_inbound_count`, `recipient_age_days`, `rapid_fund_movement`
+- Transaction: `amount`, `tx_hour`
+
+### Two iterations — the realistic-overlap lesson
+
+**v1 (clean separation)** — perfect separation between fraud and legit:
+- PR-AUC **1.0000** — every fraud detected, 0 false positives
+- **Red flag** — real fraud is never perfectly separable. Our simulator was too easy.
+
+**v2 (realistic overlap)** — introduced noise + partial signals:
+- 5% of legit customers have `device_change=1`; 10% have `beneficiary_first_seen=1`
+- Fraud scenarios don't always have all signals (ATO has `device_change=1` only 85% of the time)
+- Legit unusual cases overlap with ATO feature profiles
+
+### v2 results (test set, threshold 0.50)
+
+| Metric | Value |
+|---|---|
+| PR-AUC | **0.9471** |
+| ROC-AUC | 0.9711 |
+| Precision | 0.8700 |
+| Recall | 0.8419 |
+| F1 | 0.8557 |
+
+**Detection rate per scenario:**
+
+| Scenario | Detection rate | False positive rate |
+|---|---|---|
+| normal | — | 0.9% (5/535 flagged) |
+| **legit_unusual** | — | **21.9%** (34/155 flagged) |
+| **ATO** | **94.3%** | — |
+| **APP fraud** | **66.1%** | — |
+| **Money mule** | **98.8%** | — |
+
+### What the results show
+
+- **ATO: 94.3%** — easy — device/logins/activity provide multiple signals.
+- **APP fraud: 66.1%** — **the hard case** — only new beneficiary + amount distinguish it; realistic banks also struggle.
+- **Money mule: 98.8%** — receiver features are strong.
+- **Legit unusual: 21.9% FP** — realistic trade-off: legitimate customers with "scary-looking" combinations sometimes get flagged.
+
+### Honest caveat
+
+**This simulator is our own design.** Any model trained on it learns the patterns **we designed**. It **does NOT establish real-world fraud detection**.
+
+**What it demonstrates:** if a bank had these behavioural signals, a model **could** detect modern fraud types — with realistic difficulty (ATO easy, APP hard) and realistic false-alarm trade-offs.
+
+**Real fraud detection with behavioural signals requires real bank data** — device fingerprinting, session data, login history, call context, beneficiary networks — which we do not have.
