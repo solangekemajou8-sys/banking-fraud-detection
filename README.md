@@ -669,3 +669,33 @@ Isotonic regression reduced Brier score **12×** — the probabilities are now m
 - Saved: `reports/final_ieee_model.pkl`, `reports/final_ieee_report.json`.
 
 **Note:** previously reported "best IEEE-CIS PR-AUC" was 0.5654 (Phase 13) — now superseded by 0.5713 (Phase 15).
+
+## Phase 16 — Stress Test with Synthetic Scenarios
+
+**Goal:** test how the model reacts to synthetic fraud-like scenarios — measure its *interpretability and robustness* (not real fraud detection — the hold-out test set is the real evidence).
+
+**Method:** take 500 real *legitimate* IEEE-CIS test transactions, apply modifications to non-V features (amount, hour, activity count, prior fraud, days since last), and feed them to the trained model.
+
+**Round 1 — out-of-distribution values** (we changed features to extremes):
+- Model didn't react (mean proba 0.14 — same as baseline) → **the test was invalid** — we set unrealistic values (e.g. `amt_vs_card_avg=8`, `card_days_since_last=30`) that don't resemble real fraud.
+- **Lesson:** tree models need *full* feature combinations — not single-feature changes.
+
+**Round 2 — in-distribution values** (real fraud statistics from the test set):
+
+| Scenario | Mean proba | Flagged |
+|---|---|---|
+| Baseline legit | 0.139 | 7/500 (1.4%) |
+| P1 typical fraud (medians) | 0.227 | 17/500 (3.4%) |
+| P2 strong fraud | 0.238 | 17/500 (3.4%) |
+| P3 borderline fraud | 0.170 | 7/500 (1.4%) |
+| P4 realistic legit | 0.136 | 5/500 (1.0%) |
+| **P5 real fraud rows** | **0.680** | **2,083/4,073 (51.1%)** |
+| **P6 real legit rows** | 0.134 | 56/5,000 (1.1%) |
+
+**Key findings:**
+- **Real fraud vs real legit — huge separation** (mean 0.68 vs 0.13) ✅ — the model genuinely discriminates on real data.
+- **Synthetic modifications → partial reaction** (3.4% flagged vs 51% for real fraud) — because real fraud has a *393-feature* pattern, not just the 5 features we modified.
+- **The V-features, C/D-features, device info carry most of the fraud signal** — we couldn't fake them.
+- **The model is not fooled by out-of-distribution inputs** — correct behaviour.
+
+**Honest limit:** the stress test measures *how the model reacts to our scenarios*. It does NOT establish real-world detection. **Real evidence is the hold-out test set** (PR-AUC 0.5713, recall 51.1%, precision 61.1%).
