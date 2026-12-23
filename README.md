@@ -699,3 +699,71 @@ Isotonic regression reduced Brier score **12×** — the probabilities are now m
 - **The model is not fooled by out-of-distribution inputs** — correct behaviour.
 
 **Honest limit:** the stress test measures *how the model reacts to our scenarios*. It does NOT establish real-world detection. **Real evidence is the hold-out test set** (PR-AUC 0.5713, recall 51.1%, precision 61.1%).
+
+## Phase 14 — Validation (Confidence Check)
+
+**Goal:** strengthen confidence that the Phase 15 best model genuinely catches fraud — not lucky on one split.
+
+### 14.1 — Train-vs-test comparison (overfitting check)
+
+| Metric | Train | Test | Gap |
+|---|---|---|---|
+| PR-AUC | 0.8982 | 0.5713 | −0.327 |
+| ROC-AUC | 0.9925 | 0.9150 | −0.078 |
+| Precision | 0.8316 | 0.6110 | −0.221 |
+| Recall | 0.8124 | 0.5114 | −0.301 |
+| F1 | 0.8219 | 0.5568 | −0.265 |
+
+Large train-test gap → some overfitting — expected for a 393-feature tree model on 472k rows.
+
+### 14.2 — Regularisation test
+
+Tried 4 regularised variants (smaller trees, more min_child_samples, L1/L2 penalties) to reduce overfitting:
+
+| Config | Train PR-AUC | Test PR-AUC | Gap |
+|---|---|---|---|
+| **A — baseline** | 0.8982 | **0.5713** | 0.3269 |
+| B — regularised | 0.8764 | 0.5662 | 0.3102 |
+| C — strong reg | 0.8326 | 0.5594 | 0.2732 |
+| D — shallow | 0.8154 | 0.5626 | **0.2528** |
+| E — mid | 0.8811 | 0.5651 | 0.3160 |
+
+**Result: regularisation reduced the gap but *hurt* test PR-AUC.** Baseline stayed best — the overfitting is "useful" (learning patterns that partially generalise), not harmful. **No change to the model.**
+
+### 14.3 — Time-based cross-validation
+
+Re-trained the model on 4 different time folds:
+
+| Fold | Train | Test | PR-AUC | ROC-AUC | Precision | Recall | F1 |
+|---|---|---|---|---|---|---|---|
+| Fold 1 (test days 105–125) | 365,598 | 62,060 | 0.6196 | 0.9275 | 0.7153 | 0.5177 | 0.6007 |
+| Fold 2 (test days 120–140) | 410,601 | 58,776 | 0.6387 | 0.9358 | 0.6891 | 0.5455 | 0.6089 |
+| Fold 3 (test days 135–155) | 456,371 | 55,627 | 0.5912 | 0.9198 | 0.6581 | 0.4986 | 0.5674 |
+| Fold 4 (test days 150–170) | 495,904 | 60,134 | 0.5842 | 0.9205 | 0.6103 | 0.5257 | 0.5648 |
+
+**Mean PR-AUC: 0.6084 | Std: 0.0253 | Min–Max: 0.5842 – 0.6387** — very stable across time. The result is **not lucky on one split**.
+
+### 14.4–14.5 — Cross-dataset validation (separate experiment)
+
+**Kaggle Credit Card Fraud** — completely separate dataset (284,807 rows, 31 columns, 492 frauds, 0.17% fraud rate) — **does NOT affect the IEEE-CIS model**.
+
+Same approach (LightGBM + time-based split + class_weight):
+
+| Dataset | PR-AUC | ROC-AUC | Precision@0.90 | Recall@0.90 | F1@0.90 |
+|---|---|---|---|---|---|
+| **Kaggle Credit Card Fraud** | **0.7989** | 0.9845 | 0.9818 | 0.7200 | 0.8308 |
+| PaySim (Phase 12) | 0.6160 | — | — | — | — |
+| IEEE-CIS (Phase 15) | 0.5713 | 0.9150 | 0.6110 | 0.5114 | 0.5568 |
+
+**The approach generalises across three different datasets.** Kaggle CC is "easier" (clean PCA features) — IEEE-CIS is hardest (noisy real data).
+
+**Note:** this experiment is **separate** — the Kaggle model is NOT saved as part of our IEEE-CIS final model. It's a standalone validation experiment.
+
+### Phase 14 conclusion
+
+**The model is validated:**
+- **Hold-out test set** → PR-AUC 0.5713.
+- **Cross-validation** → stable (mean 0.6084, std 0.025).
+- **Cross-dataset** → generalises to Kaggle CC (PR-AUC 0.7989).
+
+**The IEEE-CIS best model remains Phase 15** — LightGBM, PR-AUC 0.5713, threshold 0.80.
