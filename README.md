@@ -836,3 +836,91 @@ Same approach (LightGBM + time-based split + class_weight):
 **What it demonstrates:** if a bank had these behavioural signals, a model **could** detect modern fraud types — with realistic difficulty (ATO easy, APP hard) and realistic false-alarm trade-offs.
 
 **Real fraud detection with behavioural signals requires real bank data** — device fingerprinting, session data, login history, call context, beneficiary networks — which we do not have.
+
+## Phase 19 — IEEE-CIS Completion (Closing PaySim-only Gaps)
+
+**Goal:** close three gaps that were closed for PaySim but not for IEEE-CIS:
+1. **Leakage audit** (Phase 12 was PaySim only) — verify graph features are past-only.
+2. **SHAP explainability** (Phase 7 was PaySim only) — explain what the model learns.
+3. **Calibration** (Phase 11 was PaySim only) — make probabilities trustworthy.
+
+**The IEEE-CIS final model (PR-AUC 0.5713, Phase 15) is not retrained for these — just audited, explained, calibrated.**
+
+### 19.2 — Leakage audit (Gap 2)
+
+**Found:**
+- **Future leak — clean** ✅ — graph features are correctly past-only.
+- **Same-timestamp leak — found** (146 combos where a card has multiple transactions at the same `TransactionDT` second) — same bug we fixed for PaySim in Phase 12.
+
+**Fix (19.3):** shuffle within each `TransactionDT` (stable sort by `TransactionDT` after random shuffle) → rebuild graph features → retrain model.
+
+**Post-fix result:**
+- **PR-AUC 0.5719** (was 0.5713 before fix) — the leak was minor, the graph gain is genuine ✅
+- Precision 0.6052, Recall 0.5107, F1 0.5539, ROC-AUC 0.9146
+- **Model updated** (shuffled within TransactionDT)
+
+### 19.4 — SHAP explainability (Gap 3)
+
+**Global feature importance (top 10):**
+
+| Rank | Feature | mean \|SHAP\| |
+|---|---|---|
+| 1 | `card1` | 0.538 |
+| 2 | `card1_prior_fraud_rate` | 0.436 |
+| 3 | `card2` | 0.208 |
+| 4 | `card1_prior_frauds` | 0.204 |
+| 5 | `addr1` | 0.203 |
+| 6 | `D2` | 0.194 |
+| 7 | `TransactionAmt` | 0.194 |
+| 8 | `C14` | 0.180 |
+| 9 | `P_emaildomain` | 0.179 |
+| 10 | `C13` | 0.174 |
+
+**Key findings:**
+- **Our graph features (`card1_prior_fraud_rate`, `card1_prior_frauds`) are top-4** — strong signals ✅
+- **`card1` (raw card identifier)** is #1 — the model heavily uses the *specific* card ID
+- **Standard features** (`addr1`, `TransactionAmt`, `C`/`D` features) — moderate
+- **Some V-features** (V70, V91, V307, etc.) — moderate — anonymised, meaning unknown
+
+**Per-transaction explanations** — 3 real frauds:
+- **Caught frauds (prob 0.98 / 0.96)**: `card1_prior_fraud_rate` +1.29/+1.41, `C1`/`C13` features, `card1` — pushing toward fraud
+- **Missed fraud (prob 0.006)**: `DeviceInfo` −2.61 (big legit signal) overwhelmed the fraud signals — **explains why some frauds are missed** (the missed-fraud weakness from Phase 13.4)
+
+**Compare to PaySim SHAP:**
+| PaySim | IEEE-CIS |
+|---|---|
+| `drain_ratio` (3.01) | `card1` (0.54) |
+| `log_amount` (0.89) | `card1_prior_fraud_rate` (0.44) |
+| `hour_of_day` (0.70) | `card2` (0.21) |
+| `is_transfer` (0.32) | `card1_prior_frauds` (0.20) |
+
+PaySim relies on *transaction behaviour* (drain, amount, hour) — IEEE-CIS relies on *card identity + history*. Both make banking sense.
+
+### 19.5 — Calibration (Gap 1)
+
+**Same issue as PaySim** — `class_weight='balanced'` → overconfident probabilities.
+
+**Brier scores on test:**
+
+| Method | Brier |
+|---|---|
+| Uncalibrated | 0.0538 |
+| Platt | 0.0220 |
+| **Isotonic** | **0.0209** (winner) |
+
+**Isotonic calibration reduced Brier score 2.6×** (0.0538 → 0.0209) — smaller improvement than PaySim (0.0552 → 0.0044) because IEEE-CIS is harder and noisier — but still a real improvement.
+
+**Saved:**
+- `reports/isotonic_calibrator_ieee.pkl`
+- `reports/platt_calibrator_ieee.pkl`
+- `reports/final_ieee_model.pkl` (updated — shuffled within TransactionDT)
+- `reports/final_ieee_report.json` (updated with Phase 19 findings)
+
+### Phase 19 summary
+
+**IEEE-CIS model is now fully consistent with PaySim:**
+- ✅ Leakage-audited (same-timestamp leak fixed)
+- ✅ SHAP-explained (graph + new features dominate — as expected)
+- ✅ Calibrated (Isotonic — Brier 0.0538 → 0.0209)
+
+**Final IEEE-CIS model:** PR-AUC **0.5719**, threshold 0.80, calibrated probabilities (Isotonic).

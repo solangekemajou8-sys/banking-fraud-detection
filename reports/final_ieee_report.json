@@ -1,41 +1,66 @@
 {
-  "model": "LightGBM_IEEE_improved_v15_restored",
+  "model": "LightGBM_IEEE_improved_v19",
   "threshold": 0.8,
-  "note": "Phase 15 restored best model \u2014 base + graph + 6 new features + V. PR-AUC 0.5713 at threshold 0.80.",
-  "test_metrics": {
-    "precision": 0.611,
-    "recall": 0.5114,
-    "f1": 0.5568,
-    "pr_auc": 0.5713,
-    "roc_auc": 0.915,
-    "alerts": 3409,
-    "total_test": 118534
+  "note": "Phase 19 completed the IEEE-CIS model: leakage fix (shuffled within TransactionDT), SHAP explainability, Isotonic calibration. PR-AUC 0.5719 (post-fix). Calibration: Brier 0.0538 \u2192 0.0209 (Isotonic).",
+  "leakage_audit": {
+    "same_timestamp_leak": "found (146 combos) \u2014 fixed by random shuffle within TransactionDT",
+    "post_fix_pr_auc": 0.5719,
+    "change": "+0.0006 (was 0.5713) \u2014 the leak was minor"
   },
-  "confusion_matrix": [
-    [
-      113135,
-      1326
-    ],
-    [
-      1990,
-      2083
-    ]
-  ],
-  "risk_band_summary": {
-    "Low": {
-      "transactions": 109158,
-      "frauds": 1211,
-      "fraud_rate": 0.0111
+  "calibration": {
+    "uncalibrated_brier": 0.0538,
+    "platt_brier": 0.022,
+    "isotonic_brier": 0.0209,
+    "winner": "isotonic"
+  },
+  "test_metrics": {
+    "precision": 0.6052,
+    "recall": 0.5107,
+    "f1": 0.5539,
+    "pr_auc": 0.5719,
+    "roc_auc": 0.9146,
+    "alerts": 3437
+  },
+  "shap_top_features": [
+    {
+      "feature": "card1",
+      "mean_abs_shap": 0.5381154892544883
     },
-    "Medium": {
-      "transactions": 5967,
-      "frauds": 779,
-      "fraud_rate": 0.1306
+    {
+      "feature": "card1_prior_fraud_rate",
+      "mean_abs_shap": 0.43613851066321696
     },
-    "High": {
-      "transactions": 3409,
-      "frauds": 2083,
-      "fraud_rate": 0.611
+    {
+      "feature": "card2",
+      "mean_abs_shap": 0.20819472490363372
+    },
+    {
+      "feature": "card1_prior_frauds",
+      "mean_abs_shap": 0.20370220382450763
+    },
+    {
+      "feature": "addr1",
+      "mean_abs_shap": 0.2034979840550478
+    },
+    {
+      "feature": "D2",
+      "mean_abs_shap": 0.1944523220888479
+    },
+    {
+      "feature": "TransactionAmt",
+      "mean_abs_shap": 0.1939746121658022
+    },
+    {
+      "feature": "C14",
+      "mean_abs_shap": 0.18022712742918268
+    },
+    {
+      "feature": "P_emaildomain",
+      "mean_abs_shap": 0.1791652571563872
+    },
+    {
+      "feature": "C13",
+      "mean_abs_shap": 0.17408046970045404
     }
-  }
+  ]
 }
