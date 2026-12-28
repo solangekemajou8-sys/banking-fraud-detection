@@ -924,3 +924,13 @@ PaySim relies on *transaction behaviour* (drain, amount, hour) — IEEE-CIS reli
 - ✅ Calibrated (Isotonic — Brier 0.0538 → 0.0209)
 
 **Final IEEE-CIS model:** PR-AUC **0.5719**, threshold 0.80, calibrated probabilities (Isotonic).
+
+## Portfolio
+
+For a quick overview — no need to read every phase:
+
+- **[Project Summary](portfolio/project_summary.md)** — one-page TL;DR
+- **[Presentation](portfolio/presentation.md)** — 15 slides — the full story
+- **[Architecture](portfolio/architecture.md)** — system diagram + components
+- **[CV / LinkedIn Description](portfolio/cv_description.md)** — how to describe the project
+- **[Demo Script](portfolio/demo_script.md)** — 5-minute walkthrough
