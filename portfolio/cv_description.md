@@ -37,7 +37,7 @@ Fraud is rare but costly — and modern fraud adapts. This project builds a comp
 
 **Tech:** Python, LightGBM, SHAP, NetworkX, scikit-learn, XGBoost, CatBoost, Git.
 
-**Full project:** [GitHub link — to be added]
+**Full project:** https://github.com/solangekemajou8-sys/banking-fraud-detection
 
 ---
 
@@ -59,7 +59,7 @@ I built an end-to-end fraud detection system on **real card transactions (IEEE-C
 
 **Tech stack:** Python, LightGBM, SHAP, NetworkX, scikit-learn, XGBoost, CatBoost.
 
-Full details: [GitHub link]
+Full details: https://github.com/solangekemajou8-sys/banking-fraud-detection
 
 #MachineLearning #DataScience #FraudDetection #Fintech #Python
 
